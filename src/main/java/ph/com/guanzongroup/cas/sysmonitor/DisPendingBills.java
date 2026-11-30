@@ -60,6 +60,14 @@ public class DisPendingBills implements iSystemMonitor {
         pasCategrCd = categcd;
     }
 
+    /** The first day of the month the bill falls due in (see processMonitor). */
+    private static final String DUE_MONTH = "DATE_ADD(MAKEDATE(YEAR(CURDATE()) - IF(a.nBillMnth - MONTH(CURDATE()) > 6, 1, 0) + IF(MONTH(CURDATE()) - a.nBillMnth > 6, 1, 0), 1)"
+            + ", INTERVAL (a.nBillMnth - 1 + IF(b.nDueDayxx < b.nBillDayx, 1, 0)) MONTH)";
+
+    /** A bill's due date (NULL without a due day). */
+    static final String DUE_DATE = "IF(IFNULL(b.nDueDayxx, 0) < 1 OR IFNULL(a.nBillMnth, 0) < 1, NULL"
+            + ", DATE_ADD(" + DUE_MONTH + ", INTERVAL (LEAST(b.nDueDayxx, DAY(LAST_DAY(" + DUE_MONTH + "))) - 1) DAY))";
+
     @Override
     public JSONObject processMonitor() {
         String lsSQL;
@@ -90,6 +98,11 @@ public class DisPendingBills implements iSystemMonitor {
                 + " , h.sBranchNm AS xBranchNm "
                 + " , f.sCompnyNm AS xEmployNm "
                 + " , SUM(b.nAmountxx) AS xAmountxx " 
+                //due date of the earliest bill in the row, for the urgency colors of cas-app's system monitor:
+                //the due day in the bill month (the next month when the due day comes before the bill day),
+                //in the year that puts the bill month nearest today (within 6 months); a due day past
+                //the month's end means its last day; no due day: no due date
+                + " , MIN(" + DUE_DATE + ") AS dDueDatex "
 //                + " , GROUP_CONCAT(a.sTransNox) AS sTransNox" //Replaced by json object below to prevent large value of string - Arsiela 08-25-2026 1:15 PM
                 + " ,  JSON_OBJECT(" 
                 + "        'sCompnyID', b.sCompnyID," 
